@@ -1,0 +1,8 @@
+[
+{"capability":"code","source":"github catalog-import-hub","outcome":"migrate","status":"done","next_action":""},
+{"capability":"schema","source":"drizzle migration","outcome":"migrate","status":"done","next_action":""},
+{"capability":"records","source":"old Lovable Cloud database","outcome":"migrate","status":"pending","next_action":"user exports categories, catalogs, catalog_chunks, catalog_profiles, app_settings as CSV"},
+{"capability":"catalog files","source":"public/catalogs + asset pointers","outcome":"migrate","status":"done","next_action":""},
+{"capability":"auth","source":"none (no user accounts)","outcome":"n/a","status":"done","next_action":""},
+{"capability":"ai assistant","source":"Lovable AI Gateway","outcome":"preserve","status":"unverified","next_action":"verify after records import"}
+]

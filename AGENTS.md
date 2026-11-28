@@ -28,3 +28,14 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+- Imported from GitHub repo catalog-whisperer-starlight-shelf; bundled catalog PDFs/covers live in public/catalogs and DB rows point at them with "/catalogs/..." paths; why: works offline and keeps the original files.
+- Assistant retrieval is hybrid: AI question-understanding + pgvector embeddings (catalog_chunks.embedding, catalog_profiles) + trigram search + model-number match, fused with RRF (src/lib/rank.ts); why: users ask in any dialect/language and by function or specs. Re-run `scripts/index_catalogs.py chunks|profiles` to fill missing vectors/profiles.
+- Serve Android Digital Asset Links as static JSON at public/.well-known/assetlinks.json; why: TWA verification needs a same-origin public file.
+- Version corrected bundled cover URLs in the catalog presentation and use the same URL in the viewer; why: previously saved lists and browser caches must not display superseded covers.
+- Keep brand aliases and matching in src/lib/catalog-brands.ts; why: the UI and regression tests must use identical multilingual matching rules.
+- The language button is a strict two-state toggle (Arabic <-> English) with Arabic as the default; why: the user asked for only the two languages, never a combined "all" view.
+- Apply manual visibility through src/lib/catalog-manuals.ts before tab and search filters; why: one shared predicate keeps manual exclusivity consistent and testable.
+- Keep replacement PDF/cover asset pointers in src/lib/catalog-updates.ts and key replacement PDF caches by immutable asset URL; why: saved catalog lists, bundled originals and offline caches must not override newer official files.
+- Import reviewed OCR page text with scripts/repair_catalog_text.py and rebuild missing embeddings/profiles afterward; why: scanned manuals need searchable content without altering their original PDF appearance.
+- Grid covers use small WebP thumbnails at public/catalogs/thumbs/<id>.webp (precached by the service worker); regenerate a thumbnail whenever a catalog cover is added or replaced; why: covers must appear instantly and offline.

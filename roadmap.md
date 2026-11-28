@@ -1,0 +1,21 @@
+# Roadmap
+- [x] Standalone Android APK with all catalogs bundled (offline)
+- [x] App auto-updates (loads live site + refreshes content) when internet is available
+- [x] Reconnect GitHub API in the new workspace
+- [x] Finish assistant summaries for 26 catalogs
+- [x] Replace the two incorrect Suntech panel covers and verify catalog opening
+- [x] Add a small language toggle button next to the settings gear (Arabic only / English only)
+- [x] Correct Li Power and HiTHIUM tab matching and verify all catalogs appear
+- [x] Restrict operation manuals to User Manual and verify all other tabs exclude them
+- [x] Make the language button switch only between Arabic and English (no "all" state)
+- [x] Update matching Deye datasheets from the official site, refresh covers and search, and report replacements
+- [x] Connect GitHub API in the new workspace
+- [x] Verify HiTHIUM replacements match existing models and refresh eligible files and covers
+- [x] Repair unreadable HiTHIUM catalog/manual text and refresh assistant indexing
+- [x] Correct English HiTHIUM titles and verify catalog viewing
+- [x] Verify matching Suntech sheets, update eligible English files and titles
+- [x] Repair Arabic panel search text and refresh assistant indexing
+- [x] Add the official Suntech global manual exclusively to User Manual and verify viewing
+- [x] Connect GitHub API in the new workspace
+- [ ] Li Power: build summaries for 3 catalogs once AI credits are available
+- [x] Remove PowerCube from titles and shrink card title font two steps
