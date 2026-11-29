@@ -37,5 +37,6 @@ use the editor.
 - The language button is a strict two-state toggle (Arabic <-> English) with Arabic as the default; why: the user asked for only the two languages, never a combined "all" view.
 - Apply manual visibility through src/lib/catalog-manuals.ts before tab and search filters; why: one shared predicate keeps manual exclusivity consistent and testable.
 - Keep replacement PDF/cover asset pointers in src/lib/catalog-updates.ts and key replacement PDF caches by immutable asset URL; why: saved catalog lists, bundled originals and offline caches must not override newer official files.
+- PDF downloads validate PDF bytes and fall back to bundled files only when the preferred URL fails; cache fallback files separately and count only confirmed cache writes, so missing imported assets cannot stall or falsely complete bulk saving.
 - Import reviewed OCR page text with scripts/repair_catalog_text.py and rebuild missing embeddings/profiles afterward; why: scanned manuals need searchable content without altering their original PDF appearance.
 - Grid covers use small WebP thumbnails at public/catalogs/thumbs/<id>.webp (precached by the service worker); regenerate a thumbnail whenever a catalog cover is added or replaced; why: covers must appear instantly and offline.

@@ -1,5 +1,4 @@
-// Browser-only helpers: catalog info memo + PDF bytes cached on the device (keyed by catalog id,
-// because signed file URLs change every time).
+// Browser-only helpers. Official replacements and bundled fallbacks have separate cache keys.
 import { getCatalog } from "@/lib/catalog.functions";
 import { updatedCatalogAssets } from "@/lib/catalog-updates";
 
@@ -8,6 +7,8 @@ const infoMemo = new Map<string, Promise<Cat>>();
 const bytesMemo = new Map<string, Promise<ArrayBuffer>>();
 const CACHE = "catalog-pdfs-v1";
 const cacheKey = (id: string) => updatedCatalogAssets[id]?.file ?? `/__catalog/${id}`;
+const bundledUrl = (id: string) => `/catalogs/${id}.pdf`;
+const fallbackKey = (id: string) => `${bundledUrl(id)}?offline-fallback=1`;
 const currentInfo = (c: Cat): Cat => {
   if (!c) return c;
   const update = updatedCatalogAssets[c.id];
@@ -34,31 +35,44 @@ export function loadCatalogInfo(id: string, fetcher: (a: { data: { id: string } 
 }
 
 export function loadPdfBytes(id: string, url: string): Promise<ArrayBuffer> {
-  let p = bytesMemo.get(id);
+  const memoKey = `${id}:${url}`;
+  let p = bytesMemo.get(memoKey);
   if (!p) {
     p = (async () => {
       const key = cacheKey(id);
       const cache = "caches" in window ? await caches.open(CACHE).catch(() => null) : null;
       const hit = await cache?.match(key);
       if (hit) return hit.arrayBuffer();
-      // Catalogs bundled inside the app itself.
-      const local = await fetch(updatedCatalogAssets[id]?.file ?? `/catalogs/${id}.pdf`).catch(() => null);
-      if (local?.ok && (local.headers.get("content-type") ?? "").includes("pdf")) {
-        const buf = await local.arrayBuffer();
-        cache?.put(key, new Response(buf.slice(0), { headers: { "content-type": "application/pdf" } })).catch(() => {});
-        return buf;
+      // A previously saved bundled copy remains usable when offline.
+      if (!navigator.onLine) {
+        const fallback = await cache?.match(fallbackKey(id));
+        if (fallback) return fallback.arrayBuffer();
       }
-      if (!url) throw new Error("offline");
-      const res = await fetch(url);
-      if (!res.ok) throw new Error("fetch failed");
-      const buf = await res.arrayBuffer();
-      cache?.put(key, new Response(buf.slice(0), { headers: { "content-type": "application/pdf" } })).catch(() => {});
-      return buf;
+      const preferred = updatedCatalogAssets[id]?.file;
+      const candidates = [...new Set([preferred, bundledUrl(id), url].filter((value): value is string => !!value))];
+      for (const candidate of candidates) {
+        try {
+          const targetKey = preferred && candidate !== preferred ? fallbackKey(id) : key;
+          const saved = await cache?.match(targetKey);
+          if (saved) return saved.arrayBuffer();
+          const res = await fetch(candidate, { signal: AbortSignal.timeout(20_000) });
+          if (!res.ok) continue;
+          const buf = await res.arrayBuffer();
+          // A missing static file can return the site's HTML with status 200.
+          const signature = new TextDecoder().decode(buf.slice(0, 1024));
+          if (!signature.includes("%PDF-")) continue;
+          await cache?.put(targetKey, new Response(buf.slice(0), { headers: { "content-type": "application/pdf" } }));
+          return buf;
+        } catch {
+          // Continue to the bundled copy or original URL after a failed asset request.
+        }
+      }
+      throw new Error("PDF unavailable or could not be saved");
     })().catch((e) => {
-      bytesMemo.delete(id);
+      bytesMemo.delete(memoKey);
       throw e;
     });
-    bytesMemo.set(id, p);
+    bytesMemo.set(memoKey, p);
   }
   return p;
 }
@@ -86,38 +100,44 @@ export function pushRecent(id: string) {
 export async function isPdfSaved(id: string) {
   if (!("caches" in window)) return false;
   const cache = await caches.open(CACHE);
-  return !!(await cache.match(cacheKey(id)));
+  return !!(await cache.match(cacheKey(id)) || await cache.match(fallbackKey(id)));
 }
 
 let downloading = false;
+export type DownloadProgress = { saved: number; processed: number; total: number; failed: string[] };
 /** Saves every catalog PDF on the device, one after another, so all of them open without internet. */
 export async function downloadAll(
   ids: string[],
   fetcher: (a: { data: { id: string } }) => Promise<Cat>,
-  onProgress: (done: number, total: number) => void,
+  onProgress: (progress: DownloadProgress) => void,
 ) {
   if (downloading || !("caches" in window)) return;
   downloading = true;
-  let done = 0;
+  let saved = 0;
+  let processed = 0;
+  const failed: string[] = [];
   try {
     for (const id of ids) {
       try {
         // Also keep the full cover so the viewer's first page shows offline.
         const cover = updatedCatalogAssets[id]?.cover ?? `/catalogs/${id}.jpg`;
-        fetch(cover).catch(() => {});
+        fetch(cover, { signal: AbortSignal.timeout(20_000) }).catch(() => {});
         if (!(await isPdfSaved(id))) {
-          const c = await loadCatalogInfo(id, fetcher);
-          if (c?.file_url) await loadPdfBytes(id, c.file_url);
+          const c = await loadCatalogInfo(id, fetcher).catch(() => null);
+          await loadPdfBytes(id, c?.file_url ?? "");
+          if (!(await isPdfSaved(id))) throw new Error("PDF not cached");
         } else {
           await loadCatalogInfo(id, fetcher).catch(() => null);
         }
-        done++;
+        saved++;
       } catch {
-        if (!navigator.onLine) break;
+        failed.push(id);
       }
-      onProgress(done, ids.length);
+      processed++;
+      onProgress({ saved, processed, total: ids.length, failed: [...failed] });
     }
   } finally {
     downloading = false;
   }
+  return { saved, processed, total: ids.length, failed };
 }

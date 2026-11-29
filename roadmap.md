@@ -1,4 +1,6 @@
 # Roadmap
+- [x] Repair bulk offline saving and report unavailable PDFs
+- [ ] Restore three missing manuals (requires original PDFs: A300-HY Manual, ReefMagic, Suntech Module Manual)
 - [x] Standalone Android APK with all catalogs bundled (offline)
 - [x] App auto-updates (loads live site + refreshes content) when internet is available
 - [x] Reconnect GitHub API in the new workspace
