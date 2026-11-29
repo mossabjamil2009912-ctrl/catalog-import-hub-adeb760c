@@ -97,39 +97,9 @@ export function AssistantWidget() {
     if ("speechSynthesis" in window) window.speechSynthesis.getVoices();
   }, []);
 
-  // Fast path: on-device speech recognition (text appears instantly, auto-ends on silence).
-  function recLocal(): boolean {
-    const W = window as unknown as Record<string, unknown>;
-    const SR = (W["SpeechRecognition"] || W["webkitSpeechRecognition"]) as
-      | (new () => {
-          lang: string; interimResults: boolean; continuous: boolean;
-          onresult: (e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void;
-          onend: () => void; onerror: () => void; start: () => void; stop: () => void;
-        })
-      | undefined;
-    if (!SR) return false;
-    const r = new SR();
-    r.lang = "ar-YE";
-    r.interimResults = false;
-    r.continuous = false;
-    let got = "";
-    r.onresult = (e) => { got = Array.from(e.results).map((x) => x[0]?.transcript ?? "").join(" "); };
-    r.onerror = () => {};
-    r.onend = () => {
-      setRec(false);
-      srRef.current = null;
-      if (got.trim()) void send(got, true);
-    };
-    try { r.start(); } catch { return false; }
-    srRef.current = r;
-    setRec(true);
-    return true;
-  }
-
   async function toggleRec() {
     if (rec) { srRef.current?.stop(); recRef.current?.stop(); return; }
     stopAudio();
-    if (recLocal()) return;
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const mr = new MediaRecorder(stream);
@@ -149,8 +119,8 @@ export function AssistantWidget() {
         for (const v of buf) sum += (v - 128) ** 2;
         const rms = Math.sqrt(sum / buf.length);
         const now = Date.now();
-        if (rms > 8) { spoke = true; lastLoud = now; }
-        if ((spoke && now - lastLoud > 800) || (!spoke && now - t0 > 6000) || now - t0 > 15000) {
+        if (rms > 4) { spoke = true; lastLoud = now; }
+        if ((spoke && now - lastLoud > 2500) || (!spoke && now - t0 > 10000) || now - t0 > 30000) {
           if (mr.state === "recording") mr.stop();
         }
       }, 100);
@@ -159,13 +129,13 @@ export function AssistantWidget() {
         window.clearInterval(iv);
         void ctx.close();
         stream.getTracks().forEach((t) => t.stop());
-        if (!spoke) { setRec(false); return; }
         setRec(false);
         const blob = new Blob(chunks, { type: mr.mimeType || "audio/webm" });
-        if (blob.size < 1000) return;
+        if (blob.size < 1000) { setMsgs((m) => [...m, { role: "assistant", content: "لم أسمعك جيداً، حاول مرة أخرى." }]); return; }
         setBusy(true);
         try {
           const r = await fetch(`/api/public/transcribe`, { method: "POST", headers: { "content-type": blob.type }, body: blob });
+          if (!r.ok) throw new Error(String(r.status));
           const { text } = (await r.json()) as { text?: string };
           setBusy(false);
           if (text) await send(text, true);
