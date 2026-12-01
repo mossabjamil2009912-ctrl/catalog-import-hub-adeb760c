@@ -1,45 +1,28 @@
-// Single place that registers the offline service worker. Never runs in preview/dev.
-const SW_URL = "/sw.js";
+import { persistentCacheAllowed } from "./embed-context";
 
-function isRefusedContext(): boolean {
-  if (!import.meta.env.PROD) return true;
-  try {
-    if (window.self !== window.top) return true;
-  } catch {
-    return true;
+const oldAppCaches = new Set(["pages", "api", "covers", "assets", "catalog-assets", "catalog-files", "cdn"]);
+
+export async function registerAppSw() {
+  if (typeof window === "undefined") return;
+  // New app-shell registrations stay disabled for this cleanup release, everywhere.
+  const tasks: Promise<unknown>[] = [];
+  if ("serviceWorker" in navigator) {
+    tasks.push(navigator.serviceWorker.getRegistrations().then(async (registrations) => {
+      await Promise.allSettled(registrations.filter((registration) =>
+        [registration.active, registration.waiting, registration.installing].some((worker) =>
+          worker && ["/sw.js", "/service-worker.js"].includes(new URL(worker.scriptURL).pathname),
+        ),
+      ).map((registration) => registration.unregister()));
+    }));
   }
-  const h = window.location.hostname.toLowerCase();
-  const params = new URLSearchParams(window.location.search);
-  if (params.get("sw") === "off") return true;
-  const previewDomain = /\.(lovable\.app|gpt-eng\.com|gptengineer\.run)$/.test(h);
-  if (previewDomain && /^(?:id-preview|preview)(?:-[a-z0-9]+)?--.+$/.test(h.split(".")[0] ?? "")) return true;
-  if (/^project--[^.]+-dev\.(lovable\.app|gpt-eng\.com|gptengineer\.run)$/.test(h)) return true;
-  if (h === "lovableproject.com" || h.endsWith(".lovableproject.com")) return true;
-  if (h === "lovableproject-dev.com" || h.endsWith(".lovableproject-dev.com")) return true;
-  if (h === "beta.lovable.dev" || h.endsWith(".beta.lovable.dev")) return true;
-  return false;
-}
-
-async function unregisterAppSw() {
-  const regs = await navigator.serviceWorker.getRegistrations();
-  await Promise.all(
-    regs
-      .filter((r) => (r.active || r.waiting || r.installing)?.scriptURL.endsWith(SW_URL))
-      .map((r) => r.unregister()),
-  );
-}
-
-export function registerAppSw() {
-  if (typeof window === "undefined" || !("serviceWorker" in navigator)) return;
-  if (isRefusedContext()) {
-    unregisterAppSw().catch(() => {});
-    return;
+  if ("caches" in window) {
+    tasks.push(caches.keys().then(async (names) => {
+      const scope = `${window.location.origin}/`;
+      const obsolete = names.filter((name) => oldAppCaches.has(name) ||
+        (!persistentCacheAllowed() && name === "catalog-pdfs-v1") ||
+        (/(^|-)precache-v\d+-|(^|-)runtime-|(^|-)googleAnalytics-/.test(name) && name.endsWith(scope)));
+      await Promise.allSettled(obsolete.map((name) => caches.delete(name)));
+    }));
   }
-  navigator.serviceWorker
-    .register(SW_URL, { scope: "/" })
-    .then(() => navigator.serviceWorker.ready)
-    // Save the home page right away so the app opens without internet from the next launch.
-    .then(() => caches.open("pages"))
-    .then((c) => c.add(new Request("/", { cache: "reload" })))
-    .catch(() => {});
+  await Promise.allSettled(tasks);
 }

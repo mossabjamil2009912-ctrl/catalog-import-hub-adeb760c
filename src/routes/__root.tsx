@@ -16,6 +16,7 @@ import { AssistantWidget } from "@/components/AssistantWidget";
 import { Toaster } from "@/components/ui/sonner";
 import { ShareSheet } from "@/components/ShareSheet";
 import { registerAppSw } from "@/lib/register-sw";
+import { isEmbedded } from "@/lib/embed-context";
 
 function NotFoundComponent() {
   return (
@@ -123,9 +124,25 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const router = useRouter();
   useEffect(() => {
-    registerAppSw();
-  }, []);
+    void registerAppSw();
+    if (!isEmbedded()) return;
+    const refresh = () => {
+      if (document.visibilityState === "hidden") return;
+      void queryClient.invalidateQueries();
+      void router.invalidate();
+    };
+    refresh();
+    window.addEventListener("focus", refresh);
+    window.addEventListener("online", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.removeEventListener("focus", refresh);
+      window.removeEventListener("online", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [queryClient, router]);
 
   return (
     <QueryClientProvider client={queryClient}>

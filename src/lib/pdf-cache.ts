@@ -1,6 +1,8 @@
 // Browser-only helpers. Official replacements and bundled fallbacks have separate cache keys.
 import { getCatalog } from "@/lib/catalog.functions";
 import { updatedCatalogAssets } from "@/lib/catalog-updates";
+import { persistentCacheAllowed } from "./embed-context";
+import { fetchWithCatalogSnapshot } from "./catalog-snapshot";
 
 type Cat = Awaited<ReturnType<typeof getCatalog>>;
 const infoMemo = new Map<string, Promise<Cat>>();
@@ -16,17 +18,13 @@ const currentInfo = (c: Cat): Cat => {
 };
 
 export function loadCatalogInfo(id: string, fetcher: (a: { data: { id: string } }) => Promise<Cat>) {
+  if (!persistentCacheAllowed()) return fetcher({ data: { id } }).then(currentInfo);
   let p = infoMemo.get(id);
   if (!p) {
-    p = fetcher({ data: { id } })
-      .then((c) => {
-        try { if (c) localStorage.setItem(`cat-info:${id}`, JSON.stringify(c)); } catch {}
-        return currentInfo(c);
-      })
+    p = fetchWithCatalogSnapshot<Cat>(`cat-info:${id}`, () => fetcher({ data: { id } }))
+      .then(currentInfo)
       .catch((e) => {
         infoMemo.delete(id);
-        const saved = localStorage.getItem(`cat-info:${id}`);
-        if (saved) return currentInfo(JSON.parse(saved) as Cat);
         throw e;
       });
     infoMemo.set(id, p);
@@ -35,12 +33,13 @@ export function loadCatalogInfo(id: string, fetcher: (a: { data: { id: string } 
 }
 
 export function loadPdfBytes(id: string, url: string): Promise<ArrayBuffer> {
+  const persist = persistentCacheAllowed();
   const memoKey = `${id}:${url}`;
-  let p = bytesMemo.get(memoKey);
+  let p = persist ? bytesMemo.get(memoKey) : undefined;
   if (!p) {
     p = (async () => {
       const key = cacheKey(id);
-      const cache = "caches" in window ? await caches.open(CACHE).catch(() => null) : null;
+      const cache = persist && "caches" in window ? await caches.open(CACHE).catch(() => null) : null;
       const hit = await cache?.match(key);
       if (hit) return hit.arrayBuffer();
       // A previously saved bundled copy remains usable when offline.
@@ -55,7 +54,7 @@ export function loadPdfBytes(id: string, url: string): Promise<ArrayBuffer> {
           const targetKey = preferred && candidate !== preferred ? fallbackKey(id) : key;
           const saved = await cache?.match(targetKey);
           if (saved) return saved.arrayBuffer();
-          const res = await fetch(candidate, { signal: AbortSignal.timeout(20_000) });
+          const res = await fetch(candidate, { signal: AbortSignal.timeout(20_000), ...(persist ? {} : { cache: "no-store" as const }) });
           if (!res.ok) continue;
           const buf = await res.arrayBuffer();
           // A missing static file can return the site's HTML with status 200.
@@ -72,7 +71,7 @@ export function loadPdfBytes(id: string, url: string): Promise<ArrayBuffer> {
       bytesMemo.delete(memoKey);
       throw e;
     });
-    bytesMemo.set(memoKey, p);
+    if (persist) bytesMemo.set(memoKey, p);
   }
   return p;
 }
@@ -93,12 +92,12 @@ export function getRecent(): string[] {
 }
 export function pushRecent(id: string) {
   const list = [id, ...getRecent().filter((x) => x !== id)].slice(0, 4);
-  localStorage.setItem(RECENT, JSON.stringify(list));
+  try { localStorage.setItem(RECENT, JSON.stringify(list)); } catch { /* Blocked third-party storage. */ }
   window.dispatchEvent(new Event("recent-changed"));
 }
 
 export async function isPdfSaved(id: string) {
-  if (!("caches" in window)) return false;
+  if (!persistentCacheAllowed() || !("caches" in window)) return false;
   const cache = await caches.open(CACHE);
   return !!(await cache.match(cacheKey(id)) || await cache.match(fallbackKey(id)));
 }
@@ -111,7 +110,7 @@ export async function downloadAll(
   fetcher: (a: { data: { id: string } }) => Promise<Cat>,
   onProgress: (progress: DownloadProgress) => void,
 ) {
-  if (downloading || !("caches" in window)) return;
+  if (downloading || !persistentCacheAllowed() || !("caches" in window)) return;
   downloading = true;
   let saved = 0;
   let processed = 0;

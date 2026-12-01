@@ -40,3 +40,6 @@ use the editor.
 - PDF downloads validate PDF bytes and fall back to bundled files only when the preferred URL fails; cache fallback files separately and count only confirmed cache writes, so missing imported assets cannot stall or falsely complete bulk saving.
 - Import reviewed OCR page text with scripts/repair_catalog_text.py and rebuild missing embeddings/profiles afterward; why: scanned manuals need searchable content without altering their original PDF appearance.
 - Grid covers use small WebP thumbnails at public/catalogs/thumbs/<id>.webp (precached by the service worker); regenerate a thumbnail whenever a catalog cover is added or replaced; why: covers must appear instantly and offline.
+- Keep iframe/sw=off persistence decisions in embed-context.ts and catalog-snapshot.ts; why: all catalog reads must bypass saved snapshots and PDF caches in embedded contexts.
+- Keep app-shell registration disabled and ship public/sw.js as the old worker's one-release kill switch; why: returning visitors must evict stale HTML without deleting messaging caches or standalone saved PDFs.
+- Apply cookie attributes and dynamic no-store headers in response-policy.ts at the server boundary; why: embedded public reads stay cookie-independent while existing authenticated functions retain validated Bearer middleware.

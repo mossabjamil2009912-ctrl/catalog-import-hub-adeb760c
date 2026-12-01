@@ -5,7 +5,6 @@
 //     React/TanStack dedupe, error logger plugins, and sandbox detection (port/host/strictPort).
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
-import { VitePWA } from "vite-plugin-pwa";
 
 export default defineConfig({
   tanstackStart: {
@@ -14,88 +13,7 @@ export default defineConfig({
     server: { entry: "server" },
   },
   vite: {
-    plugins: [
-      VitePWA({
-        strategies: "generateSW",
-        registerType: "autoUpdate",
-        injectRegister: null,
-        devOptions: { enabled: false },
-        manifest: false,
-        filename: "sw.js",
-        workbox: {
-          // SSR app: no index.html fallback; navigations are network-first.
-          navigateFallback: null,
-          // App code, small grid covers and the PDF reader's fonts/wasm are saved on install,
-          // so covers and the viewer work instantly and offline from the next visit.
-          globPatterns: ["**/*.{js,css,woff2,png,svg,ico}", "catalogs/thumbs/*.webp", "pdfjs/**/*.{bcmap,pfb,ttf,wasm}"],
-          ignoreURLParametersMatching: [/^v$/],
-          maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
-          cleanupOutdatedCaches: true,
-          // Build output lives under client/ but is served from the site root.
-          modifyURLPrefix: { "client/": "" },
-          runtimeCaching: [
-            {
-              urlPattern: ({ request, url }) =>
-                request.mode === "navigate" && !url.pathname.startsWith("/~oauth"),
-              handler: "StaleWhileRevalidate",
-              options: { cacheName: "pages" },
-            },
-            {
-              // Catalog list / details server functions (GET) — usable offline.
-              urlPattern: ({ url, request }) =>
-                request.method === "GET" && url.pathname.startsWith("/_serverFn"),
-              handler: "StaleWhileRevalidate",
-              options: { cacheName: "api" },
-            },
-            {
-              // Catalog cover images: signed links change, so cache by path only.
-              urlPattern: ({ url }) => url.pathname.includes("/storage/v1/object/sign/"),
-              handler: "CacheFirst",
-              options: {
-                cacheName: "covers",
-                expiration: { maxEntries: 300 },
-                plugins: [
-                  {
-                    cacheKeyWillBeUsed: async ({ request }) => {
-                      const u = new URL(request.url);
-                      return u.origin + u.pathname;
-                    },
-                  },
-                ],
-              },
-            },
-            {
-              urlPattern: ({ url }) =>
-                url.origin === self.location.origin && url.pathname.startsWith("/assets/"),
-              handler: "CacheFirst",
-              options: { cacheName: "assets" },
-            },
-            {
-              // Updated catalog PDFs and covers served from the asset CDN path (immutable URLs).
-              urlPattern: ({ url }) => url.origin === self.location.origin && url.pathname.startsWith("/__l5e/"),
-              handler: "CacheFirst",
-              options: { cacheName: "catalog-assets", expiration: { maxEntries: 200 }, cacheableResponse: { statuses: [0, 200] } },
-            },
-            {
-              // Locally bundled catalog PDFs and covers: cache on first open, work offline after.
-              urlPattern: ({ url }) =>
-                url.origin === self.location.origin && url.pathname.startsWith("/catalogs/"),
-              handler: "CacheFirst",
-              options: {
-                cacheName: "catalog-files",
-                expiration: { maxEntries: 200 },
-                cacheableResponse: { statuses: [0, 200] },
-              },
-            },
-            {
-              urlPattern: ({ url }) =>
-                /fonts\.(googleapis|gstatic)\.com|cdn\.jsdelivr\.net|unpkg\.com/.test(url.host),
-              handler: "CacheFirst",
-              options: { cacheName: "cdn", expiration: { maxEntries: 200 } },
-            },
-          ],
-        },
-      }),
-    ],
+    // The old app-shell worker is replaced by public/sw.js for one cleanup release.
+    plugins: [],
   },
 });

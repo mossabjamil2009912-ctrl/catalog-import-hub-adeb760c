@@ -15,6 +15,7 @@ import { filterManualVisibility } from "@/lib/catalog-manuals";
 import { CATALOG_BRANDS as BRANDS, matchesCatalogBrand } from "@/lib/catalog-brands";
 import { getRecent, prefetchCatalog } from "@/lib/pdf-cache";
 import { updatedCatalogAssets } from "@/lib/catalog-updates";
+import { fetchWithCatalogSnapshot } from "@/lib/catalog-snapshot";
 const logo = { url: "/actes-logo.png" };
 // Version corrected covers so saved catalog lists and browser caches cannot reuse old images.
 const correctedCoverIds = new Set([
@@ -28,27 +29,7 @@ const coverSource = (c: { id: string; cover_url: string | null }) =>
 
 export const catalogsQuery = queryOptions({
   queryKey: ["catalogs"],
-  queryFn: async () => {
-    // Open instantly from the saved list; refresh it quietly for next time.
-    if (typeof window !== "undefined") {
-      const cached = localStorage.getItem("catalogs-list");
-      if (cached) {
-        listCatalogs().then((d) => { try { localStorage.setItem("catalogs-list", JSON.stringify(d)); } catch {} }).catch(() => {});
-        return JSON.parse(cached) as Awaited<ReturnType<typeof listCatalogs>>;
-      }
-    }
-    try {
-      const d = await listCatalogs();
-      if (typeof window !== "undefined") {
-        try { localStorage.setItem("catalogs-list", JSON.stringify(d)); } catch {}
-      }
-      return d;
-    } catch (e) {
-      const saved = typeof window !== "undefined" ? localStorage.getItem("catalogs-list") : null;
-      if (saved) return JSON.parse(saved) as Awaited<ReturnType<typeof listCatalogs>>;
-      throw e;
-    }
-  },
+  queryFn: () => fetchWithCatalogSnapshot("catalogs-list", () => listCatalogs()),
 });
 
 export const Route = createFileRoute("/")({
@@ -127,7 +108,6 @@ function Index() {
     return () => window.removeEventListener("recent-changed", sync);
   }, []);
   useEffect(() => {
-    try { localStorage.setItem("catalogs-list", JSON.stringify(data)); } catch {}
     // Warm up the PDF viewer engine so the first catalog opens instantly.
     const t = setTimeout(() => { import("pdfjs-dist"); import("pdfjs-dist/build/pdf.worker.min.mjs?url"); }, 800);
     return () => clearTimeout(t);

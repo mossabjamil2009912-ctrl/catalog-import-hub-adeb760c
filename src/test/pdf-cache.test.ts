@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/catalog.functions", () => ({ getCatalog: vi.fn() }));
 vi.mock("@/lib/catalog-updates", () => ({
@@ -19,7 +19,29 @@ beforeEach(() => {
   localStorage.clear();
 });
 
+afterEach(() => { vi.unstubAllGlobals(); });
+
 describe("offline PDF saving", () => {
+  it("bypasses saved PDFs, metadata and memory memoization inside an iframe", async () => {
+    vi.stubGlobal("self", {});
+    const open = vi.fn();
+    vi.stubGlobal("caches", { open });
+    const fetch = vi.fn(async () => pdf());
+    vi.stubGlobal("fetch", fetch);
+    const { loadPdfBytes, isPdfSaved, loadCatalogInfo } = await import("../lib/pdf-cache");
+    await loadPdfBytes("embedded", "/catalogs/embedded.pdf");
+    await loadPdfBytes("embedded", "/catalogs/embedded.pdf");
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(fetch).toHaveBeenCalledWith("/catalogs/embedded.pdf", expect.objectContaining({ cache: "no-store" }));
+    expect(open).not.toHaveBeenCalled();
+    expect(await isPdfSaved("embedded")).toBe(false);
+    const metadata = vi.fn(async () => null);
+    await loadCatalogInfo("embedded", metadata);
+    await loadCatalogInfo("embedded", metadata);
+    expect(metadata).toHaveBeenCalledTimes(2);
+    expect(localStorage.getItem("cat-info:embedded")).toBeNull();
+  });
+
   it("uses a bundled PDF when an imported replacement URL returns 404, without poisoning the official cache", async () => {
     const fetch = vi.fn(async (url: string) => url === "/catalogs/replacement.pdf" ? pdf() : new Response("missing", { status: 404 }));
     vi.stubGlobal("fetch", fetch);

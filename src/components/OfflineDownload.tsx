@@ -4,6 +4,7 @@ import { CheckCircle2, CloudDownload, Loader2 } from "lucide-react";
 import { getCatalog } from "@/lib/catalog.functions";
 import { downloadAll, isPdfSaved } from "@/lib/pdf-cache";
 import { Button } from "@/components/ui/button";
+import { persistentCacheAllowed } from "@/lib/embed-context";
 
 // One-time download of every catalog to the device so all of them open instantly, even offline.
 export function OfflineDownload({ ids }: { ids: string[] }) {
@@ -12,9 +13,13 @@ export function OfflineDownload({ ids }: { ids: string[] }) {
   const [busy, setBusy] = useState(false);
   const [processed, setProcessed] = useState(0);
   const [failed, setFailed] = useState(0);
+  const [canSave, setCanSave] = useState(false);
 
   useEffect(() => {
     let off = false;
+    const allowed = persistentCacheAllowed();
+    setCanSave(allowed);
+    if (!allowed) return;
     Promise.all(ids.map((id) => isPdfSaved(id).catch(() => false))).then((r) => {
       if (!off) setSaved(r.filter(Boolean).length);
     });
@@ -38,7 +43,7 @@ export function OfflineDownload({ ids }: { ids: string[] }) {
     }
   };
 
-  if (saved === null) return null;
+  if (!canSave || saved === null) return null;
   const all = saved >= ids.length;
   return (
     <div className="mb-4 text-center" aria-live="polite">

@@ -12,7 +12,7 @@
     "format": "prettier --write .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "postbuild": "cp dist/sw.js dist/workbox-*.js dist/client/ 2>/dev/null || true"
+    "postbuild": "test -f dist/client/sw.js"
   },
   "overrides": {
     "rolldown": "1.2.1",
