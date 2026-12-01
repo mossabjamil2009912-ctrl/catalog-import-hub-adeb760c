@@ -1,5 +1,5 @@
 # Roadmap
-- [ ] Prepare embedded mode: remove stale app-shell worker, bypass snapshots/PDF caches, refresh queries, normalize response cookies, test and prepare publication
+- [x] Prepare embedded mode: remove stale app-shell worker, bypass snapshots/PDF caches, refresh queries, normalize response cookies, test and prepare publication
 - [x] Repair bulk offline saving and report unavailable PDFs
 - [ ] Restore three missing manuals (requires original PDFs: A300-HY Manual, ReefMagic, Suntech Module Manual)
 - [x] Standalone Android APK with all catalogs bundled (offline)
