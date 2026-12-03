@@ -8,7 +8,9 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 const logo = { url: "/actes-logo.png" };
 
-type Msg = { role: "user" | "assistant"; content: string; sources?: { id: string; title: string }[] };
+import type { CatalogAttachment } from "@/lib/catalog-send";
+
+type Msg = { role: "user" | "assistant"; content: string; sources?: { id: string; title: string }[]; catalogs?: CatalogAttachment[] };
 
 
 
@@ -32,9 +34,10 @@ function speechText(t: string) {
 
 
 
-export function AssistantWidget() {
+export function AssistantWidget({ embedded = false }: { embedded?: boolean }) {
   const ask = useServerFn(askAssistant);
-  const [open, setOpen] = useState(false);
+  const [openState, setOpen] = useState(false);
+  const open = embedded || openState;
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [msgs, setMsgs] = useState<Msg[]>([]);
@@ -175,22 +178,28 @@ export function AssistantWidget() {
       });
       if (!r.ok || !r.body) {
         const res = await ask({ data: payload });
-        setMsgs((m) => [...m, { role: "assistant", content: res.answer, sources: res.sources }]);
+        setMsgs((m) => [...m, { role: "assistant", content: res.answer, sources: res.sources, catalogs: res.catalogs }]);
         if (voice) void speak(speechText(res.answer), next.length);
         return;
+      }
+      let catalogs: CatalogAttachment[] = [];
+      try {
+        catalogs = JSON.parse(decodeURIComponent(r.headers.get("x-catalogs") ?? "%5B%5D")) as CatalogAttachment[];
+      } catch {
+        catalogs = [];
       }
       const reader = r.body.getReader();
       const dec = new TextDecoder();
       let text = "";
       let spoken = false;
-      setMsgs((m) => [...m, { role: "assistant", content: "" }]);
+      setMsgs((m) => [...m, { role: "assistant", content: "", catalogs }]);
       setBusy(false);
       for (;;) {
         const { done, value } = await reader.read();
         if (done) break;
         text += dec.decode(value, { stream: true });
         const t = text;
-        setMsgs((m) => { const c = [...m]; c[c.length - 1] = { role: "assistant", content: t }; return c; });
+        setMsgs((m) => { const c = [...m]; c[c.length - 1] = { role: "assistant", content: t, catalogs }; return c; });
         // Start speaking as soon as the first full sentence is in.
         if (voice && !spoken && /[.!؟?\n]/.test(t.slice(8))) { spoken = true; void speak(speechText(t), next.length); }
       }
@@ -214,7 +223,14 @@ export function AssistantWidget() {
         </button>
       )}
       {open && (
-        <div className="fixed inset-x-3 bottom-3 z-50 flex h-[78vh] flex-col overflow-hidden rounded-2xl border border-border bg-[#eef0f4] text-[#1f1f22] shadow-glow sm:inset-x-auto sm:left-5 sm:w-[400px]">
+        <div
+          dir="rtl"
+          className={
+            embedded
+              ? "fixed inset-0 z-50 flex flex-col overflow-hidden bg-[#eef0f4] text-[#1f1f22]"
+              : "fixed inset-x-3 bottom-3 z-50 flex h-[78vh] flex-col overflow-hidden rounded-2xl border border-border bg-[#eef0f4] text-[#1f1f22] shadow-glow sm:inset-x-auto sm:left-5 sm:w-[400px]"
+          }
+        >
           <div className="flex items-center justify-between bg-gradient-to-l from-[#1e3a5f] to-[#2b5480] px-4 py-3 text-white">
             <div className="flex items-center gap-2 font-semibold">
               <span className="relative flex h-9 w-9 items-center justify-center rounded-full bg-[#1f1f22] p-1">
@@ -232,9 +248,11 @@ export function AssistantWidget() {
                 </div>
               </div>
             </div>
-            <button onClick={() => { stopAudio(); setOpen(false); }} aria-label="إغلاق">
-              <X className="h-5 w-5" />
-            </button>
+            {!embedded && (
+              <button onClick={() => { stopAudio(); setOpen(false); }} aria-label="إغلاق">
+                <X className="h-5 w-5" />
+              </button>
+            )}
           </div>
           <div className="flex-1 space-y-3 overflow-y-auto p-4">
             {msgs.length === 0 && (
@@ -266,6 +284,26 @@ export function AssistantWidget() {
                       {playing === i ? <Square className="h-3.5 w-3.5" /> : <Volume2 className="h-4 w-4" />}
                       {playing === i ? "إيقاف" : "استمع"}
                     </button>
+                  )}
+                  {m.catalogs && m.catalogs.length > 0 && (
+                    <div className="mt-2 space-y-2">
+                      {m.catalogs.map((c) => (
+                        <div key={c.id} className="grid grid-cols-[3rem_minmax(0,1fr)] gap-2 rounded-xl border border-[#d6d9e0] bg-[#f7f8fa] p-2">
+                          <img src={c.cover} alt={c.title} className="h-16 w-12 rounded object-cover" loading="lazy" />
+                          <div className="min-w-0">
+                            <div className="truncate text-xs font-semibold">{c.title}</div>
+                            <div className="mt-1.5 flex gap-1.5">
+                              <a href={c.view} target="_blank" rel="noreferrer" className="rounded-lg bg-[#2b5480] px-2.5 py-1 text-xs text-white">
+                                فتح
+                              </a>
+                              <a href={c.pdf} target="_blank" rel="noreferrer" download className="rounded-lg bg-emerald-600 px-2.5 py-1 text-xs text-white">
+                                تحميل PDF
+                              </a>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
                   )}
                   {m.sources && m.sources.length > 0 && (
                     <div className="mt-2 flex flex-wrap gap-1">

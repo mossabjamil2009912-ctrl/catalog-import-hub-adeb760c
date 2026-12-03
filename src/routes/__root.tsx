@@ -4,6 +4,7 @@ import {
   Link,
   createRootRouteWithContext,
   useRouter,
+  useRouterState,
   HeadContent,
   Scripts,
   type ErrorComponentProps,
@@ -144,11 +145,13 @@ function RootComponent() {
     };
   }, [queryClient, router]);
 
+  const isEmbedPage = useRouterState({ select: (st) => st.location.pathname.startsWith("/embed/") });
+
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <Outlet />
-      <AssistantWidget />
+      {!isEmbedPage && <AssistantWidget />}
       <Toaster position="top-center" />
       <ShareSheet />
     </QueryClientProvider>

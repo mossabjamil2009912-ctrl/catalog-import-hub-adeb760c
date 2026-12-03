@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as CatalogIdRouteImport } from './routes/catalog.$id'
+import { Route as EmbedAssistantRouteImport } from './routes/embed/assistant'
 import { Route as ApiPublicAssistantRouteImport } from './routes/api/public/assistant'
 import { Route as ApiPublicAssistantStreamRouteImport } from './routes/api/public/assistant-stream'
 import { Route as ApiPublicSpeakRouteImport } from './routes/api/public/speak'
@@ -32,6 +33,11 @@ const AdminRoute = AdminRouteImport.update({
 const CatalogIdRoute = CatalogIdRouteImport.update({
   id: '/catalog/$id',
   path: '/catalog/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EmbedAssistantRoute = EmbedAssistantRouteImport.update({
+  id: '/embed/assistant',
+  path: '/embed/assistant',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicAssistantRoute = ApiPublicAssistantRouteImport.update({
@@ -70,6 +76,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
   '/catalog/$id': typeof CatalogIdRoute
+  '/embed/assistant': typeof EmbedAssistantRoute
   '/api/public/assistant': typeof ApiPublicAssistantRoute
   '/api/public/assistant-stream': typeof ApiPublicAssistantStreamRoute
   '/api/public/speak': typeof ApiPublicSpeakRoute
@@ -81,6 +88,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
   '/catalog/$id': typeof CatalogIdRoute
+  '/embed/assistant': typeof EmbedAssistantRoute
   '/api/public/assistant': typeof ApiPublicAssistantRoute
   '/api/public/assistant-stream': typeof ApiPublicAssistantStreamRoute
   '/api/public/speak': typeof ApiPublicSpeakRoute
@@ -93,6 +101,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
   '/catalog/$id': typeof CatalogIdRoute
+  '/embed/assistant': typeof EmbedAssistantRoute
   '/api/public/assistant': typeof ApiPublicAssistantRoute
   '/api/public/assistant-stream': typeof ApiPublicAssistantStreamRoute
   '/api/public/speak': typeof ApiPublicSpeakRoute
@@ -106,6 +115,7 @@ export interface FileRouteTypes {
     | '/'
     | '/admin'
     | '/catalog/$id'
+    | '/embed/assistant'
     | '/api/public/assistant'
     | '/api/public/assistant-stream'
     | '/api/public/speak'
@@ -117,6 +127,7 @@ export interface FileRouteTypes {
     | '/'
     | '/admin'
     | '/catalog/$id'
+    | '/embed/assistant'
     | '/api/public/assistant'
     | '/api/public/assistant-stream'
     | '/api/public/speak'
@@ -128,6 +139,7 @@ export interface FileRouteTypes {
     | '/'
     | '/admin'
     | '/catalog/$id'
+    | '/embed/assistant'
     | '/api/public/assistant'
     | '/api/public/assistant-stream'
     | '/api/public/speak'
@@ -140,6 +152,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AdminRoute: typeof AdminRoute
   CatalogIdRoute: typeof CatalogIdRoute
+  EmbedAssistantRoute: typeof EmbedAssistantRoute
   ApiPublicAssistantRoute: typeof ApiPublicAssistantRoute
   ApiPublicAssistantStreamRoute: typeof ApiPublicAssistantStreamRoute
   ApiPublicSpeakRoute: typeof ApiPublicSpeakRoute
@@ -169,6 +182,13 @@ declare module '@tanstack/react-router' {
       path: '/catalog/$id'
       fullPath: '/catalog/$id'
       preLoaderRoute: typeof CatalogIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/embed/assistant': {
+      id: '/embed/assistant'
+      path: '/embed/assistant'
+      fullPath: '/embed/assistant'
+      preLoaderRoute: typeof EmbedAssistantRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/assistant': {
@@ -220,6 +240,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AdminRoute: AdminRoute,
   CatalogIdRoute: CatalogIdRoute,
+  EmbedAssistantRoute: EmbedAssistantRoute,
   ApiPublicAssistantRoute: ApiPublicAssistantRoute,
   ApiPublicAssistantStreamRoute: ApiPublicAssistantStreamRoute,
   ApiPublicSpeakRoute: ApiPublicSpeakRoute,

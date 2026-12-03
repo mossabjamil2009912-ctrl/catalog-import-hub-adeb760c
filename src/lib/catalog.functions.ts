@@ -116,8 +116,15 @@ export const askAssistant = createServerFn({ method: "POST" })
     return runAssistant(data);
   });
 
-export async function runAssistant(data: { messages: Msg[] }) {
+async function attachmentsFor(r: Awaited<ReturnType<typeof prepareAssistant>>, origin: string) {
+  if (!r.send) return [];
+  const { pickAttachments } = await import("@/lib/catalog-send");
+  return pickAttachments(r.send.ids, r.send.cats, r.send.text, origin);
+}
+
+export async function runAssistant(data: { messages: Msg[] }, origin = "") {
   const r = await prepareAssistant(data);
+  const catalogs = await attachmentsFor(r, origin);
   const { generateChatCompletion } = await import("@lovable.dev/ai-gateway");
   try {
     const res = await generateChatCompletion({
@@ -126,19 +133,20 @@ export async function runAssistant(data: { messages: Msg[] }) {
       messages: r.messages,
     });
     const text = res.choices?.[0]?.message?.content;
-    return { answer: typeof text === "string" ? text : "عذراً، لم أتمكن من الإجابة.", sources: [] as { id: string; title: string }[] };
+    return { answer: typeof text === "string" ? text : "عذراً، لم أتمكن من الإجابة.", sources: [] as { id: string; title: string }[], catalogs };
   } catch (e) {
     console.error(e);
-    return { answer: "عذراً، حدث خطأ مؤقت. حاول مرة أخرى.", sources: [] };
+    return { answer: "عذراً، حدث خطأ مؤقت. حاول مرة أخرى.", sources: [], catalogs };
   }
 }
 
 /** Streams the answer as plain text chunks so the first words appear immediately. */
-export async function streamAssistant(data: { messages: Msg[] }): Promise<ReadableStream<Uint8Array>> {
+export async function streamAssistant(data: { messages: Msg[] }, origin = "") {
   const r = await prepareAssistant(data);
+  const catalogs = await attachmentsFor(r, origin);
   const { streamChatCompletion } = await import("@lovable.dev/ai-gateway");
   const enc = new TextEncoder();
-  return new ReadableStream({
+  const stream = new ReadableStream<Uint8Array>({
     async start(ctrl) {
       try {
         const s = await streamChatCompletion({
@@ -157,6 +165,7 @@ export async function streamAssistant(data: { messages: Msg[] }): Promise<Readab
       ctrl.close();
     },
   });
+  return { stream, catalogs };
 }
 
 async function prepareAssistant(data: { messages: Msg[] }) {
@@ -318,7 +327,15 @@ ${list || "(لا توجد كتالوجات بعد)"}
 مقتطفات ذات صلة:
 ${context || "(لا توجد مقتطفات مطابقة)"}`;
 
-    return { messages: [{ role: "system" as const, content: system }, ...data.messages] };
+    const { wantsCatalog } = await import("@/lib/catalog-send");
+    const sendIds = wantsCatalog(last) ? [...(fast ? fastIds : []), ...topIds].filter((v, i, a) => a.indexOf(v) === i) : [];
+    const sendNote = sendIds.length
+      ? "\n\nالمستخدم طلب إرسال كتالوج/دليل: الملفات ستُرفق تلقائياً تحت إجابتك كبطاقات. اكتب سطراً واحداً فقط مثل: \"تفضل الملف 👇\" ولا تضع روابط."
+      : "";
+    return {
+      messages: [{ role: "system" as const, content: system + sendNote }, ...data.messages],
+      send: sendIds.length ? { ids: sendIds, text: last, cats: (cats ?? []).map((c) => ({ id: c.id as string, title: c.title as string })) } : null,
+    };
   }
 }
 

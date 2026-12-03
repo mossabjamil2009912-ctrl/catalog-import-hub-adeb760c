@@ -1,6 +1,12 @@
 // Cookie attributes help eligible browsers; they cannot override third-party blocking.
-export function iframeResponsePolicy(response: Response): Response {
+export const EMBED_PARENTS = ["https://conversation-compass-customer-trails.lovable.app"];
+
+export function iframeResponsePolicy(response: Response, pathname = ""): Response {
   const headers = new Headers(response.headers);
+  if (pathname.startsWith("/embed/")) {
+    headers.set("content-security-policy", `frame-ancestors 'self' ${EMBED_PARENTS.join(" ")} https://*.lovable.app https://*.lovableproject.com`);
+    headers.delete("x-frame-options");
+  }
   const cookies = headers.getSetCookie();
   if (cookies.length) {
     headers.delete("set-cookie");

@@ -22,3 +22,11 @@ describe("iframe response policy", () => {
     }
   });
 });
+import { iframeResponsePolicy as policy } from "@/lib/response-policy";
+describe("embed frame-ancestors", () => {
+  it("allows the partner app to frame /embed pages only", () => {
+    const r = policy(new Response("x", { headers: { "content-type": "text/html" } }), "/embed/assistant");
+    expect(r.headers.get("content-security-policy")).toContain("https://conversation-compass-customer-trails.lovable.app");
+    expect(policy(new Response("x"), "/").headers.get("content-security-policy")).toBeNull();
+  });
+});

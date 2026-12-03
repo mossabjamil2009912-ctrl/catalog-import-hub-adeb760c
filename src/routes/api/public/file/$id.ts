@@ -9,6 +9,8 @@ export const Route = createFileRoute("/api/public/file/$id")({
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         const { data: row } = await supabaseAdmin.from("catalogs").select("file_path").eq("id", id).maybeSingle();
         if (!row) return new Response("not found", { status: 404 });
+        // Imported rows may point at the old project's asset paths; serve the bundled copy instead.
+        if (row.file_path.startsWith("/__l5e/")) return new Response(null, { status: 302, headers: { Location: `/catalogs/${id}.pdf` } });
         if (row.file_path.startsWith("/")) return new Response(null, { status: 302, headers: { Location: row.file_path } });
         const { data } = await supabaseAdmin.storage.from("catalogs").createSignedUrl(row.file_path, 3600);
         if (!data?.signedUrl) return new Response("unavailable", { status: 502 });

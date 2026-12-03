@@ -7,6 +7,17 @@ const cors = {
   "Access-Control-Allow-Headers": "content-type",
 };
 
+// In-memory per-IP rate limit (best effort per worker) to protect AI credits.
+const hits = new Map<string, number[]>();
+function limited(ip: string) {
+  const now = Date.now();
+  const list = (hits.get(ip) ?? []).filter((t) => now - t < 60_000);
+  list.push(now);
+  hits.set(ip, list);
+  if (hits.size > 5000) hits.clear();
+  return list.length > 20;
+}
+
 // Public endpoint so copies of the app hosted elsewhere can use the assistant.
 // Only answers questions from public catalog content; returns no private data.
 export const Route = createFileRoute("/api/public/assistant")({
@@ -14,6 +25,8 @@ export const Route = createFileRoute("/api/public/assistant")({
     handlers: {
       OPTIONS: async () => new Response(null, { headers: cors }),
       POST: async ({ request }) => {
+        const ip = request.headers.get("cf-connecting-ip") ?? request.headers.get("x-forwarded-for") ?? "anon";
+        if (limited(ip)) return Response.json({ error: "too many requests" }, { status: 429, headers: cors });
         let body: unknown;
         try {
           body = await request.json();
@@ -22,7 +35,7 @@ export const Route = createFileRoute("/api/public/assistant")({
         }
         const data = cleanMsgs(body as { messages?: { role: "user" | "assistant"; content: string }[] });
         if (!data.messages.length) return Response.json({ error: "empty" }, { status: 400, headers: cors });
-        const res = await runAssistant(data);
+        const res = await runAssistant(data, new URL(request.url).origin);
         return Response.json(res, { headers: cors });
       },
     },

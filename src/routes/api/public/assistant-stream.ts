@@ -14,8 +14,15 @@ export const Route = createFileRoute("/api/public/assistant-stream")({
         }
         const data = cleanMsgs(body as { messages?: { role: "user" | "assistant"; content: string }[] });
         if (!data.messages.length) return Response.json({ error: "empty" }, { status: 400 });
-        const stream = await streamAssistant(data);
-        return new Response(stream, { headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-cache" } });
+        const { stream, catalogs } = await streamAssistant(data, new URL(request.url).origin);
+        return new Response(stream, {
+          headers: {
+            "content-type": "text/plain; charset=utf-8",
+            "cache-control": "no-cache",
+            "x-catalogs": encodeURIComponent(JSON.stringify(catalogs)),
+            "access-control-expose-headers": "x-catalogs",
+          },
+        });
       },
     },
   },

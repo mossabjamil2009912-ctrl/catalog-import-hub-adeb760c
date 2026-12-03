@@ -53,7 +53,7 @@ export default {
     try {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
-      return iframeResponsePolicy(await normalizeCatastrophicSsrResponse(response));
+      return iframeResponsePolicy(await normalizeCatastrophicSsrResponse(response), new URL(request.url).pathname);
     } catch (error) {
       console.error(error);
       return iframeResponsePolicy(new Response(renderErrorPage(), {
