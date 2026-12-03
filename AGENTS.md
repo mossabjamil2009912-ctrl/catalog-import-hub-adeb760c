@@ -43,3 +43,4 @@ use the editor.
 - Keep iframe/sw=off persistence decisions in embed-context.ts and catalog-snapshot.ts; why: all catalog reads must bypass saved snapshots and PDF caches in embedded contexts.
 - Keep app-shell registration disabled and ship public/sw.js as the old worker's one-release kill switch; why: returning visitors must evict stale HTML without deleting messaging caches or standalone saved PDFs.
 - Apply cookie attributes and dynamic no-store headers in response-policy.ts at the server boundary; why: embedded public reads stay cookie-independent while existing authenticated functions retain validated Bearer middleware.
+- Partner apps embed the assistant via /embed/assistant (frame-ancestors set in response-policy.ts) or POST /api/public/assistant; "send catalog" intent and attachment picking live in src/lib/catalog-send.ts; why: one tested rule set for in-app, embedded and API answers.
