@@ -33,3 +33,19 @@ export function pickAttachments(
     view: `${origin}/catalog/${c.id}`,
   }));
 }
+
+type Doc = { id: string; doc_type: string; product: string; title: string; asset_url?: string; url: string; cover?: string | null };
+const squash = (s: string) => s.toLowerCase().replace(/[\s_-]+/g, "");
+/** Official brand documents to attach: only when the text names one of their products. */
+export function pickBrandDocs(docs: Doc[], text: string, origin = ""): CatalogAttachment[] {
+  const t = squash(text);
+  const products = [...new Set(docs.map((d) => d.product))].filter((p) => p !== "General" && t.includes(squash(p.replace(/^PowerCube\s+/, ""))));
+  if (!products.length) return [];
+  const type = /شهاد|certif|iec|ul\b|\bce\b/i.test(text) ? "certificate" : /توافق|compatib/i.test(text) ? "compatibility"
+    : /تركيب|install|quick/i.test(text) ? "guide" : wantsManual(text) ? "manual" : "datasheet";
+  const hits = docs.filter((d) => products.includes(d.product) && d.doc_type === type);
+  return hits.slice(0, 3).map((d) => {
+    const file = d.asset_url ? `${origin}${d.asset_url}` : d.url;
+    return { id: d.id, title: d.title, cover: d.cover ? `${origin}${d.cover}` : "", pdf: file, view: file };
+  });
+}

@@ -11,7 +11,7 @@ const docs = rows.map((r, i) => {
     product: pylontechProduct(title),
     title,
     language: /^ES-/i.test(title) ? "es" : "en",
-    url: "https://global-site.oss-eu-central-1.aliyuncs.com" + encodeURI(r.file.replace(/^\/profile/, "")),
+    url: "https://global-site.oss-eu-central-1.aliyuncs.com" + r.file.replace(/^\/profile/, ""),
   };
 });
 await Bun.write("public/brand-docs/pylontech.json", JSON.stringify(docs));

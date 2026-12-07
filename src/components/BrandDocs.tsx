@@ -1,39 +1,118 @@
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ExternalLink, FileText } from "lucide-react";
-import { sortDocs, type BrandDoc } from "@/lib/brand-docs";
+import { CheckCircle2, Download, FileText, Loader2, X } from "lucide-react";
+import { toast } from "sonner";
+import { docFile, docsFor, productsFor, type BrandDoc } from "@/lib/brand-docs";
+import { PdfPages } from "@/components/PdfPages";
+import { isPdfSaved, loadPdfBytes } from "@/lib/pdf-cache";
 
 export const brandDocsQuery = {
-  queryKey: ["brand-docs", "pylontech"],
-  queryFn: async (): Promise<BrandDoc[]> => (await fetch("/brand-docs/pylontech.json")).json(),
+  queryKey: ["brand-docs", "pylontech", 2],
+  queryFn: async (): Promise<BrandDoc[]> => (await fetch("/brand-docs/pylontech.json?v=2")).json(),
   staleTime: Infinity,
 };
 
-export function BrandDocList({ docs }: { docs: BrandDoc[] }) {
-  if (!docs.length) return null;
-  const groups = new Map<string, BrandDoc[]>();
-  for (const d of sortDocs(docs)) groups.set(d.product, [...(groups.get(d.product) ?? []), d]);
-  const ordered = [...groups.entries()].sort(([a], [b]) => Number(a === "General") - Number(b === "General") || a.localeCompare(b));
+function SaveButton({ doc }: { doc: BrandDoc }) {
+  const [state, setState] = useState<"idle" | "busy" | "saved">("idle");
+  useEffect(() => { isPdfSaved(doc.id).then((s) => s && setState("saved")).catch(() => {}); }, [doc.id]);
+  const save = async () => {
+    setState("busy");
+    try { await loadPdfBytes(doc.id, docFile(doc)); setState((await isPdfSaved(doc.id)) ? "saved" : "idle"); }
+    catch { setState("idle"); toast.error("تعذر حفظ الملف"); }
+  };
   return (
-    <section dir="ltr" className="mt-8 space-y-5">
-      <h2 className="text-right text-sm font-bold text-muted-foreground">الوثائق الرسمية من موقع الشركة ({docs.length})</h2>
-      {ordered.map(([product, list]) => (
-        <div key={product}>
-          <h3 className="mb-2 text-sm font-bold text-primary">{product}</h3>
-          <ul className="grid gap-2 sm:grid-cols-2">
-            {list.map((d) => (
-              <li key={d.id}>
-                <a href={d.url} target="_blank" rel="noreferrer" className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 rounded-xl border border-border bg-card px-3 py-2.5 text-sm hover:border-primary">
-                  <FileText className="h-4 w-4 shrink-0 text-muted-foreground" />
-                  <span className="min-w-0 truncate" title={d.title}>{d.title}</span>
-                  <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
-                    {d.language.toUpperCase()} <ExternalLink className="h-3.5 w-3.5" />
-                  </span>
-                </a>
-              </li>
+    <button onClick={save} disabled={state !== "idle"} aria-label={`حفظ ${doc.title}`} className="rounded-full border border-border bg-background p-2 text-muted-foreground hover:border-primary hover:text-primary disabled:opacity-80">
+      {state === "busy" ? <Loader2 className="h-4 w-4 animate-spin" /> : state === "saved" ? <CheckCircle2 className="h-4 w-4 text-primary" /> : <Download className="h-4 w-4" />}
+    </button>
+  );
+}
+
+function DocViewer({ doc, onClose }: { doc: BrandDoc; onClose: () => void }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    document.body.style.overflow = "hidden";
+    return () => { window.removeEventListener("keydown", onKey); document.body.style.overflow = ""; };
+  }, [onClose]);
+  return (
+    <div className="viewer-fade fixed inset-0 z-50 flex items-center justify-center bg-foreground/60 p-2 sm:p-6" onClick={onClose}>
+      <div className="flex h-full max-h-[95vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-border bg-card" onClick={(e) => e.stopPropagation()}>
+        <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 border-b border-border p-2">
+          <a href={docFile(doc)} download className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 font-semibold text-primary-foreground"><Download className="h-4 w-4" /> تحميل</a>
+          <h2 dir="ltr" className="min-w-0 truncate text-sm font-bold">{doc.title}</h2>
+          <button onClick={onClose} aria-label="إغلاق" className="rounded-full p-2 hover:bg-muted"><X className="h-5 w-5" /></button>
+        </div>
+        <div className="min-h-0 flex-1 overflow-auto"><PdfPages id={doc.id} url={docFile(doc)} cover={doc.cover ?? null} /></div>
+      </div>
+    </div>
+  );
+}
+
+/** Separate from "save all catalogs" because the official files are large; counts only confirmed saves. */
+function SaveAllDocs({ docs }: { docs: BrandDoc[] }) {
+  const [p, setP] = useState<{ saved: number; done: number; failed: number } | null>(null);
+  const run = async () => {
+    let saved = 0, failed = 0, done = 0;
+    for (const d of docs) {
+      try { if (!(await isPdfSaved(d.id))) await loadPdfBytes(d.id, docFile(d)); if (await isPdfSaved(d.id)) saved++; else failed++; }
+      catch { failed++; }
+      setP({ saved, done: ++done, failed });
+    }
+  };
+  const busy = !!p && p.done < docs.length;
+  return (
+    <button onClick={run} disabled={busy} className="inline-flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 text-xs hover:border-primary">
+      {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+      {p ? `محفوظ ${p.saved} من ${docs.length}${p.failed ? ` — تعذر ${p.failed}` : ""}` : `حفظ كل وثائق Pylontech على الجهاز (${docs.length})`}
+    </button>
+  );
+}
+
+export function BrandDocList({ docs, type }: { docs: BrandDoc[]; type: string }) {
+  const [product, setProduct] = useState<string | null>(null);
+  const [open, setOpen] = useState<BrandDoc | null>(null);
+  useEffect(() => setProduct(null), [type]);
+  const products = productsFor(docs, type);
+  const list = docsFor(docs, type, product);
+  if (!list.length) return null;
+  const groups = products.filter((p) => !product || p === product).map((p) => [p, list.filter((d) => d.product === p)] as const).filter(([, l]) => l.length);
+  return (
+    <section dir="ltr" className="mt-8 space-y-6">
+      <h2 className="text-right text-sm font-bold text-muted-foreground">الوثائق الرسمية من Pylontech ({list.length})</h2>
+      <div className="flex justify-end"><SaveAllDocs docs={docs} /></div>
+      {products.length > 1 && (
+        <div className="flex gap-2 overflow-x-auto pb-2 sm:flex-wrap" aria-label="Models">
+          {products.map((p) => (
+            <button key={p} onClick={() => setProduct(product === p ? null : p)} aria-pressed={product === p}
+              className={`shrink-0 rounded-full border px-3 py-1 text-xs ${product === p ? "border-primary bg-primary/15 font-bold text-primary" : "border-border bg-card hover:border-primary"}`}>{p}</button>
+          ))}
+        </div>
+      )}
+      {groups.map(([p, items]) => (
+        <div key={p}>
+          <h3 className="mb-3 text-sm font-bold text-primary">{p} <span className="font-normal text-muted-foreground">({items.length})</span></h3>
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+            {items.map((d) => (
+              <div key={d.id} className="group relative overflow-hidden rounded-2xl border border-border bg-card transition hover:border-primary">
+                <button type="button" onClick={() => setOpen(d)} className="block w-full text-left">
+                  <div className="relative aspect-[3/4] bg-muted">
+                    {d.cover ? <img src={d.cover} alt={d.title} loading="lazy" decoding="async" className="h-full w-full object-contain" />
+                      : <div className="flex h-full items-center justify-center"><FileText className="h-12 w-12 text-muted-foreground" /></div>}
+                    <span className="absolute left-2 top-2 rounded-full bg-blue-600 px-2.5 py-0.5 text-xs font-bold text-white">{d.language.toUpperCase()}</span>
+                  </div>
+                  <div className="p-3 pr-12"><h4 className="line-clamp-3 break-all text-xs font-bold leading-snug group-hover:text-primary">{d.title}</h4></div>
+                </button>
+                <div className="absolute bottom-3 right-3"><SaveButton doc={d} /></div>
+              </div>
             ))}
-          </ul>
+          </div>
         </div>
       ))}
+      {open && <DocViewer doc={open} onClose={() => setOpen(null)} />}
     </section>
   );
+}
+
+export function useBrandDocs(enabled: boolean) {
+  return useQuery({ ...brandDocsQuery, enabled });
 }

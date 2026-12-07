@@ -118,8 +118,11 @@ export const askAssistant = createServerFn({ method: "POST" })
 
 async function attachmentsFor(r: Awaited<ReturnType<typeof prepareAssistant>>, origin: string) {
   if (!r.send) return [];
-  const { pickAttachments } = await import("@/lib/catalog-send");
-  return pickAttachments(r.send.ids, r.send.cats, r.send.text, origin);
+  const { pickAttachments, pickBrandDocs } = await import("@/lib/catalog-send");
+  const docs = (await import("../../public/brand-docs/pylontech.json")).default;
+  const official = pickBrandDocs(docs, r.send.text, origin);
+  // Official documents of the named model come first, then our own catalogs.
+  return [...official, ...pickAttachments(r.send.ids, r.send.cats, r.send.text, origin)].slice(0, 3);
 }
 
 export async function runAssistant(data: { messages: Msg[] }, origin = "") {

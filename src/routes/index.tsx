@@ -101,7 +101,6 @@ function Index() {
   const [docType, setDocType] = useState<DocType>("datasheet");
   const docsBrand = cat === "Pylontech";
   const { data: brandDocs = [] } = useQuery({ ...brandDocsQuery, enabled: docsBrand });
-  const typeDocs = docsBrand ? brandDocs.filter((d) => d.doc_type === docType) : [];
   const showGrid = !docsBrand || docType === "datasheet" || docType === "manual";
   const [fuzzy, setFuzzy] = useState<string[]>([]);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -197,7 +196,7 @@ function Index() {
       </div>
       {docsBrand && (
         <div dir="ltr" className="-mt-5 mb-6 flex gap-2 overflow-x-auto pb-2 sm:flex-wrap sm:justify-center" aria-label="Pylontech document types">
-          {DOC_TYPES.filter((t) => brandDocs.some((d) => d.doc_type === t.id) || t.id === "datasheet").map((t) => (
+          {DOC_TYPES.map((t) => (
             <button
               key={t.id}
               onClick={() => setDocType(t.id)}
@@ -254,7 +253,7 @@ function Index() {
           ))}
         </div>
       )}
-      {docsBrand && <BrandDocList docs={typeDocs} />}
+      {docsBrand && <BrandDocList docs={brandDocs} type={docType} />}
       <CatalogViewer id={openId} cover={openCover} onClose={() => setOpenId(null)} />
     </main>
   );

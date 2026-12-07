@@ -4,12 +4,26 @@ export const DOC_TYPES = [
   { id: "guide", label: "Installation Guides" },
   { id: "compatibility", label: "Compatibility Lists" },
   { id: "certificate", label: "Certificates" },
-  { id: "warranty", label: "Warranty & Safety" },
-  { id: "firmware", label: "Firmware" },
 ] as const;
-export type DocType = (typeof DOC_TYPES)[number]["id"];
+// Pylontech publishes no separate warranty or firmware files, so they have no button.
+export type DocType = (typeof DOC_TYPES)[number]["id"] | "warranty" | "firmware";
 
-export type BrandDoc = { id: string; doc_type: string; product: string; title: string; language: string; url: string };
+export type BrandDoc = { id: string; doc_type: string; product: string; title: string; language: string; url: string; asset_url?: string; cover?: string | null };
+
+/** In-app copy first; the manufacturer link is the fallback. */
+export const docFile = (d: BrandDoc) => d.asset_url ?? d.url;
+
+/** Docs of one type, optionally one product. */
+export function docsFor(docs: BrandDoc[], type: string, product: string | null): BrandDoc[] {
+  return sortDocs(docs.filter((d) => d.doc_type === type && (!product || d.product === product)));
+}
+
+/** Products that have docs of this type; "General" last. */
+export function productsFor(docs: BrandDoc[], type: string): string[] {
+  return [...new Set(docs.filter((d) => d.doc_type === type).map((d) => d.product))].sort(
+    (a, b) => Number(a === "General") - Number(b === "General") || a.localeCompare(b),
+  );
+}
 
 // Pylontech download-center categories: 134 Product Portfolio, 128 Operation Manual, 136 Compatible Product, 135 Safety Certification.
 export function classifyPylontechDoc(typeId: string, title: string): DocType {
