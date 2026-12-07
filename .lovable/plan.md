@@ -3,15 +3,14 @@
 ## Goal
 When the user taps **Pylontech**, a row of small sub-buttons appears under it, one per document type. Each sub-button shows that type's documents for every Pylontech product. English documents come first; Arabic copies appear as a secondary option.
 
-## Sub-buttons (shown only when that type has documents)
-1. All
-2. Datasheets
-3. User Manuals
-4. Installation / Quick Guides
-5. Compatibility Lists (inverters)
-6. Certificates (IEC, CE, UL, UN38.3)
-7. Warranty & Safety (SDS)
-8. Firmware / Software notes (if Pylontech publishes them)
+## Sub-buttons (shown only when that type has documents; no "All" button)
+1. Datasheets (selected by default)
+2. User Manuals
+3. Installation / Quick Guides
+4. Compatibility Lists (inverters)
+5. Certificates (IEC, CE, UL, UN38.3)
+6. Warranty & Safety (SDS)
+7. Firmware / Software notes (if Pylontech publishes them)
 
 ## Steps
 1. **Inventory**: list every Pylontech product on the official download center (en.pylontech.com.cn/service/downloads) and every document per product, English versions first. Output a table: product, document type, title, language, official link.
