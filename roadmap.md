@@ -25,3 +25,5 @@
 - [x] Pylontech brand sub-buttons with all 296 official documents (English first)
 - [ ] Let the assistant search/send the official Pylontech documents and include them in offline saving
 - [ ] Repeat official document buttons for Deye, Solis, HiTHIUM, Li Power, Suntech
+
+- [ ] Add verified comprehensive manuals for existing Pylontech products only; verify model coverage, covers, viewing and saving

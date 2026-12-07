@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { classifyPylontechDoc, pylontechProduct, sortDocs } from "@/lib/brand-docs";
+import { classifyPylontechDoc, pylontechProduct, reviewedManualsOnly, sortDocs } from "@/lib/brand-docs";
+import manifest from "../../public/brand-docs/pylontech.json";
 
 describe("Pylontech documents", () => {
   it("maps official categories to document buttons", () => {
@@ -30,6 +31,26 @@ const sample = [
   { id: "c", doc_type: "certificate", product: "General", title: "CE", language: "en", url: "u" },
 ];
 describe("Pylontech buttons", () => {
+  it("keeps one verified full manual per covered stocked product", () => {
+    const manuals = reviewedManualsOnly(manifest).filter((d) => d.doc_type === "manual");
+    expect(manuals.map((d) => d.product).sort()).toEqual([
+      "A300-HY", "Fidus", "Fidus Plus", "M5A-180", "PowerCube M1C", "ReefMagic", "UF5000",
+    ].sort());
+    expect(new Set(manuals.map((d) => d.product)).size).toBe(7);
+    for (const doc of manuals) {
+      expect(doc.asset_url).toMatch(/^\/__l5e\/assets-v1\//);
+      expect(doc.cover).toBeTruthy();
+      expect(doc.page_count).toBeGreaterThan(30);
+    }
+  });
+  it("does not substitute similar models for unverified manuals", () => {
+    const manuals = reviewedManualsOnly(manifest).filter((d) => d.doc_type === "manual");
+    expect(manuals.some((d) => d.product === "L260-OMNI")).toBe(false);
+    expect(manuals.some((d) => d.product === "PowerCube M3A180")).toBe(false);
+    expect(manuals.some((d) => d.product === "RV/RT12100")).toBe(false);
+    expect(manuals.find((d) => d.product === "Fidus")?.supported_models).toEqual(["FB-L-5.12", "FB-L-5.12-B"]);
+    expect(manuals.find((d) => d.product === "Fidus Plus")?.supported_models).toEqual(["FB-L-16", "FB-L-16-Pro"]);
+  });
   it("has exactly the five document buttons and no All", () => {
     expect(DOC_TYPES.map((t) => t.id)).toEqual(["datasheet", "manual", "guide", "compatibility", "certificate"]);
   });

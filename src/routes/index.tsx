@@ -215,7 +215,7 @@ function Index() {
         </div>
       ) : (
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-          {results.map((c, i) => (
+          {(docsBrand && docType === "manual" ? [] : results).map((c, i) => (
             <div
               key={c.id}
               className="group relative overflow-hidden rounded-2xl border border-border bg-card transition hover:-translate-y-1 hover:border-primary hover:shadow-glow"

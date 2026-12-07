@@ -3,6 +3,9 @@ import { Loader2 } from "lucide-react";
 import { TransformWrapper, TransformComponent } from "react-zoom-pan-pinch";
 import { loadPdfBytes } from "@/lib/pdf-cache";
 
+// Keep the worker in this tab: reopening a saved PDF must not fetch a new worker offline.
+let workerBlobUrl: string | undefined;
+
 // Renders PDF pages as canvases. Page 1 first; other pages render only when scrolled near.
 // Bytes are cached on the device so reopening is instant.
 export function PdfPages({ id, url, cover }: { id: string; url: string; cover?: string | null }) {
@@ -27,7 +30,7 @@ export function PdfPages({ id, url, cover }: { id: string; url: string; cover?: 
       try {
         // Start loading the file right away: bundled catalogs don't need the link at all.
         let data: ArrayBuffer;
-        const libs = Promise.all([import("pdfjs-dist"), import("pdfjs-dist/build/pdf.worker.min.mjs?url")]);
+        const libs = Promise.all([import("pdfjs-dist"), import("pdfjs-dist/build/pdf.worker.min.mjs?raw")]);
         try {
           data = await loadPdfBytes(id, url);
         } catch (e) {
@@ -36,7 +39,8 @@ export function PdfPages({ id, url, cover }: { id: string; url: string; cover?: 
         }
         const [pdfjs, workerMod] = await libs;
         if (cancelled) return;
-        pdfjs.GlobalWorkerOptions.workerSrc = workerMod.default;
+        workerBlobUrl ??= URL.createObjectURL(new Blob([workerMod.default], { type: "text/javascript" }));
+        pdfjs.GlobalWorkerOptions.workerSrc = workerBlobUrl;
         const task = pdfjs.getDocument({
           data: new Uint8Array(data.slice(0)),
           cMapUrl: "/pdfjs/cmaps/",

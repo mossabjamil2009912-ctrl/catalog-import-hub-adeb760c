@@ -2,13 +2,17 @@ import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { CheckCircle2, Download, FileText, Loader2, X } from "lucide-react";
 import { toast } from "sonner";
-import { docFile, docsFor, productsFor, type BrandDoc } from "@/lib/brand-docs";
+import { docFile, docsFor, productsFor, reviewedManualsOnly, type BrandDoc } from "@/lib/brand-docs";
 import { PdfPages } from "@/components/PdfPages";
 import { isPdfSaved, loadPdfBytes } from "@/lib/pdf-cache";
 
 export const brandDocsQuery = {
-  queryKey: ["brand-docs", "pylontech", 2],
-  queryFn: async (): Promise<BrandDoc[]> => (await fetch("/brand-docs/pylontech.json?v=2")).json(),
+  queryKey: ["brand-docs", "pylontech", 3],
+  queryFn: async (): Promise<BrandDoc[]> => {
+    const response = await fetch("/brand-docs/pylontech.json?v=3", { cache: "no-store" });
+    if (!response.ok) throw new Error("تعذر تحميل الوثائق");
+    return reviewedManualsOnly(await response.json());
+  },
   staleTime: Infinity,
 };
 
@@ -79,7 +83,7 @@ export function BrandDocList({ docs, type }: { docs: BrandDoc[]; type: string })
   return (
     <section dir="ltr" className="mt-8 space-y-6">
       <h2 className="text-right text-sm font-bold text-muted-foreground">الوثائق الرسمية من Pylontech ({list.length})</h2>
-      <div className="flex justify-end"><SaveAllDocs docs={docs} /></div>
+      <div className="flex justify-end"><SaveAllDocs docs={type === "manual" ? list : docs} /></div>
       {products.length > 1 && (
         <div className="flex gap-2 overflow-x-auto pb-2 sm:flex-wrap" aria-label="Models">
           {products.map((p) => (
