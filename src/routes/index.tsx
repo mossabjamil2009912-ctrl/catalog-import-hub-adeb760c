@@ -2,7 +2,7 @@ import { shareLink } from "@/components/ShareSheet";
 import { PublishUrlSettings } from "@/components/PublishUrlSettings";
 import { catalogUrl } from "@/lib/site-url";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
+import { queryOptions, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { FileText, Search, Share2 } from "lucide-react";
@@ -16,6 +16,8 @@ import { CATALOG_BRANDS as BRANDS, matchesCatalogBrand } from "@/lib/catalog-bra
 import { getRecent, prefetchCatalog } from "@/lib/pdf-cache";
 import { updatedCatalogAssets } from "@/lib/catalog-updates";
 import { fetchWithCatalogSnapshot } from "@/lib/catalog-snapshot";
+import { BrandDocList, brandDocsQuery } from "@/components/BrandDocs";
+import { DOC_TYPES, type DocType } from "@/lib/brand-docs";
 const logo = { url: "/actes-logo.png" };
 // Version corrected covers so saved catalog lists and browser caches cannot reuse old images.
 const correctedCoverIds = new Set([
@@ -96,6 +98,11 @@ function Index() {
   const search = useServerFn(searchCatalogs);
   const [q, setQ] = useState("");
   const [cat, setCat] = useState<string | null>(null);
+  const [docType, setDocType] = useState<DocType>("datasheet");
+  const docsBrand = cat === "Pylontech";
+  const { data: brandDocs = [] } = useQuery({ ...brandDocsQuery, enabled: docsBrand });
+  const typeDocs = docsBrand ? brandDocs.filter((d) => d.doc_type === docType) : [];
+  const showGrid = !docsBrand || docType === "datasheet" || docType === "manual";
   const [fuzzy, setFuzzy] = useState<string[]>([]);
   const [openId, setOpenId] = useState<string | null>(null);
   const fetchCatalog = useServerFn(getCatalog);
@@ -129,7 +136,7 @@ function Index() {
 
   const allIds = useMemo(() => data.catalogs.map((c) => c.id), [data.catalogs]);
   const results = useMemo(() => {
-    let list = filterManualVisibility(filterByLang(data.catalogs, lang), cat === MANUAL);
+    let list = filterManualVisibility(filterByLang(data.catalogs, lang), cat === MANUAL || (docsBrand && docType === "manual"));
     const brand = BRANDS.find((b) => b.name === cat);
     if (cat === STORAGE) {
       const sid = data.categories.find((x) => x.name === "أنظمة تخزين طاقة")?.id;
@@ -146,7 +153,7 @@ function Index() {
     if (direct.length) return pairUp(direct, true);
     const extra = fuzzy.map((id) => list.find((c) => c.id === id)).filter(Boolean);
     return pairUp(extra as typeof list, true);
-  }, [data.catalogs, q, cat, fuzzy, lang]);
+  }, [data.catalogs, q, cat, fuzzy, lang, docsBrand, docType]);
 
   return (
     <main className="mx-auto min-h-screen max-w-6xl px-4 pb-28 pt-4">
@@ -181,16 +188,29 @@ function Index() {
       <div className="mb-8 flex gap-2 overflow-x-auto pb-2 sm:flex-wrap sm:justify-center">
         <Chip active={!cat} onClick={() => setCat(null)}>الكل</Chip>
         {BRANDS.map((b) => (
-          <Chip key={b.name} active={cat === b.name} onClick={() => setCat(b.name)}>
+          <Chip key={b.name} active={cat === b.name} onClick={() => { setCat(b.name); setDocType("datasheet"); }}>
             {b.name}
           </Chip>
         ))}
         <Chip active={cat === STORAGE} onClick={() => setCat(STORAGE)}>{STORAGE}</Chip>
         <Chip active={cat === MANUAL} onClick={() => setCat(MANUAL)}>{MANUAL}</Chip>
       </div>
+      {docsBrand && (
+        <div dir="ltr" className="-mt-5 mb-6 flex gap-2 overflow-x-auto pb-2 sm:flex-wrap sm:justify-center" aria-label="Pylontech document types">
+          {DOC_TYPES.filter((t) => brandDocs.some((d) => d.doc_type === t.id) || t.id === "datasheet").map((t) => (
+            <button
+              key={t.id}
+              onClick={() => setDocType(t.id)}
+              aria-pressed={docType === t.id}
+              className={`shrink-0 rounded-full border px-3 py-1 text-xs transition ${docType === t.id ? "border-primary bg-primary/15 font-bold text-primary" : "border-border bg-card hover:border-primary"}`}
+            >
+              {t.label} ({brandDocs.filter((d) => d.doc_type === t.id).length})
+            </button>
+          ))}
+        </div>
+      )}
 
-
-      {results.length === 0 ? (
+      {!showGrid ? null : results.length === 0 ? (
         <div className="py-20 text-center text-muted-foreground">
           {data.catalogs.length === 0 ? "لا توجد كتالوجات بعد." : "لا توجد نتائج — جرّب سؤال المساعد الذكي."}
         </div>
@@ -234,6 +254,7 @@ function Index() {
           ))}
         </div>
       )}
+      {docsBrand && <BrandDocList docs={typeDocs} />}
       <CatalogViewer id={openId} cover={openCover} onClose={() => setOpenId(null)} />
     </main>
   );

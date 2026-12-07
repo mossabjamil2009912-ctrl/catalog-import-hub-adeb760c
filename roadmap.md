@@ -22,3 +22,6 @@
 - [x] Connect GitHub API in the new workspace
 - [ ] Li Power: build summaries for 3 catalogs once AI credits are available
 - [x] Remove PowerCube from titles and shrink card title font two steps
+- [x] Pylontech brand sub-buttons with all 296 official documents (English first)
+- [ ] Let the assistant search/send the official Pylontech documents and include them in offline saving
+- [ ] Repeat official document buttons for Deye, Solis, HiTHIUM, Li Power, Suntech

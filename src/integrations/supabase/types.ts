@@ -20,6 +20,7 @@ export type Database = {
           updated_at: string
           value: string
         }
+        ComputedFields: never
         Insert: {
           key: string
           updated_at?: string
@@ -32,6 +33,43 @@ export type Database = {
         }
         Relationships: []
       }
+      brand_documents: {
+        Row: {
+          brand: string
+          created_at: string
+          doc_type: string
+          id: string
+          language: string
+          product: string
+          source_updated: string | null
+          title: string
+          url: string
+        }
+        ComputedFields: never
+        Insert: {
+          brand: string
+          created_at?: string
+          doc_type: string
+          id?: string
+          language?: string
+          product?: string
+          source_updated?: string | null
+          title: string
+          url: string
+        }
+        Update: {
+          brand?: string
+          created_at?: string
+          doc_type?: string
+          id?: string
+          language?: string
+          product?: string
+          source_updated?: string | null
+          title?: string
+          url?: string
+        }
+        Relationships: []
+      }
       catalog_chunks: {
         Row: {
           catalog_id: string
@@ -40,6 +78,7 @@ export type Database = {
           id: string
           page: number
         }
+        ComputedFields: never
         Insert: {
           catalog_id: string
           content: string
@@ -68,15 +107,16 @@ export type Database = {
         Row: {
           catalog_id: string
           embedding: string | null
-          specs: Json
+          specs: NonNullable<Json>
           summary_ar: string
           summary_en: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           catalog_id: string
           embedding?: string | null
-          specs?: Json
+          specs?: NonNullable<Json>
           summary_ar?: string
           summary_en?: string
           updated_at?: string
@@ -84,7 +124,7 @@ export type Database = {
         Update: {
           catalog_id?: string
           embedding?: string | null
-          specs?: Json
+          specs?: NonNullable<Json>
           summary_ar?: string
           summary_en?: string
           updated_at?: string
@@ -112,6 +152,7 @@ export type Database = {
           page_count: number
           title: string
         }
+        ComputedFields: never
         Insert: {
           category_id?: string | null
           cover_path?: string | null
@@ -152,6 +193,7 @@ export type Database = {
           id: string
           name: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string

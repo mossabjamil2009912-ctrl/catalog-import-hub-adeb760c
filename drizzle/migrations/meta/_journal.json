@@ -15,6 +15,13 @@
       "when": 1795869211636,
       "tag": "0001_apply_repo_migrations",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796683020481,
+      "tag": "0002_brand_documents",
+      "breakpoints": true
     }
   ]
 }
