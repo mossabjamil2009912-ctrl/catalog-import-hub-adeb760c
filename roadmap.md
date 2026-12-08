@@ -26,4 +26,5 @@
 - [ ] Let the assistant search/send the official Pylontech documents and include them in offline saving
 - [ ] Repeat official document buttons for Deye, Solis, HiTHIUM, Li Power, Suntech
 
-- [ ] Add verified comprehensive manuals for existing Pylontech products only; verify model coverage, covers, viewing and saving
+- [x] Add four verified missing Pylontech manuals and classify three existing full manuals; seven saved PDFs and offline A300 viewing verified
+- [ ] Complete remaining stocked-product full manuals: L260-HY (not OMNI), M1D full operation manual, M5A-64, RV12100CH, RV12200, RV12314 (blocked on verified exact-model PDFs; RV12200 download source denies access)
