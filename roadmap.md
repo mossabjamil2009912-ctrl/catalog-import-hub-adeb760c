@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Group stocked Pylontech products into five families, with model-specific catalogs and documents; 21 tests and mobile/desktop family selection + PDF viewing verified
 - [x] Prepare embedded mode: remove stale app-shell worker, bypass snapshots/PDF caches, refresh queries, normalize response cookies, test and prepare publication
 - [x] Repair bulk offline saving and report unavailable PDFs
 - [ ] Restore three missing manuals (requires original PDFs: A300-HY Manual, ReefMagic, Suntech Module Manual)

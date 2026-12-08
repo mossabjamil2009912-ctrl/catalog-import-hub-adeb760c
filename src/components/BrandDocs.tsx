@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { docFile, docsFor, productsFor, reviewedManualsOnly, type BrandDoc } from "@/lib/brand-docs";
 import { PdfPages } from "@/components/PdfPages";
 import { isPdfSaved, loadPdfBytes } from "@/lib/pdf-cache";
+import { Button } from "@/components/ui/button";
 
 export const brandDocsQuery = {
   queryKey: ["brand-docs", "pylontech", 3],
@@ -67,28 +68,29 @@ function SaveAllDocs({ docs }: { docs: BrandDoc[] }) {
   return (
     <button onClick={run} disabled={busy} className="inline-flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 text-xs hover:border-primary">
       {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
-      {p ? `محفوظ ${p.saved} من ${docs.length}${p.failed ? ` — تعذر ${p.failed}` : ""}` : `حفظ كل وثائق Pylontech على الجهاز (${docs.length})`}
+      {p ? `محفوظ ${p.saved} من ${docs.length}${p.failed ? ` — تعذر ${p.failed}` : ""}` : `حفظ الوثائق المعروضة على الجهاز (${docs.length})`}
     </button>
   );
 }
 
-export function BrandDocList({ docs, type }: { docs: BrandDoc[]; type: string }) {
+export function BrandDocList({ docs, type, selectedModel }: { docs: BrandDoc[]; type: string; selectedModel?: string }) {
   const [product, setProduct] = useState<string | null>(null);
   const [open, setOpen] = useState<BrandDoc | null>(null);
   useEffect(() => setProduct(null), [type]);
   const products = productsFor(docs, type);
   const list = docsFor(docs, type, product);
-  if (!list.length) return null;
+  if (!list.length) return selectedModel ? (
+    <p className="py-12 text-center text-sm text-muted-foreground">لا توجد وثائق مطابقة لهذا الموديل في هذا القسم حالياً.</p>
+  ) : null;
   const groups = products.filter((p) => !product || p === product).map((p) => [p, list.filter((d) => d.product === p)] as const).filter(([, l]) => l.length);
   return (
     <section dir="ltr" className="mt-8 space-y-6">
       <h2 className="text-right text-sm font-bold text-muted-foreground">الوثائق الرسمية من Pylontech ({list.length})</h2>
-      <div className="flex justify-end"><SaveAllDocs docs={type === "manual" ? list : docs} /></div>
-      {products.length > 1 && (
+      <div className="flex justify-end"><SaveAllDocs key={`${type}-${selectedModel ?? product ?? "all"}`} docs={list} /></div>
+      {!selectedModel && products.length > 1 && (
         <div className="flex gap-2 overflow-x-auto pb-2 sm:flex-wrap" aria-label="Models">
           {products.map((p) => (
-            <button key={p} onClick={() => setProduct(product === p ? null : p)} aria-pressed={product === p}
-              className={`shrink-0 rounded-full border px-3 py-1 text-xs ${product === p ? "border-primary bg-primary/15 font-bold text-primary" : "border-border bg-card hover:border-primary"}`}>{p}</button>
+            <Button key={p} size="sm" variant={product === p ? "default" : "outline"} onClick={() => setProduct(product === p ? null : p)} aria-pressed={product === p}>{p}</Button>
           ))}
         </div>
       )}
